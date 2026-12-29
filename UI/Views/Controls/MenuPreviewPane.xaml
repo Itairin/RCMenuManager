@@ -1,0 +1,40 @@
+<UserControl x:Class="RCMenuManager.UI.Views.Controls.MenuPreviewPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource SectionDivider}" Padding="14,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="仿真右键预览（直接读取 Windows 真实菜单）"
+                           FontSize="12" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+                <CheckBox Grid.Column="1" Content="显示 Shift 项" IsChecked="{Binding ShowExtended, Mode=TwoWay}"
+                          VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button Grid.Column="2" Content="打开菜单预览" Style="{StaticResource AccentButton}"
+                        Padding="12,5" MinHeight="28" Click="OnOpenPreviewClick" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Margin="14" CornerRadius="10"
+                Background="{StaticResource PanelMutedBackground}"
+                BorderBrush="{StaticResource PanelBorder}" BorderThickness="1"
+                MouseRightButtonUp="OnSurfaceRightClick">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="在此区域右键，或点击右上角「打开菜单预览」"
+                           FontSize="14" FontWeight="SemiBold"
+                           Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="点击任意菜单项可在右侧详情栏直接查看并管理（包括 COM 扩展与 Win11 UWP 项）"
+                           Margin="0,6,0,0" FontSize="12"
+                           Foreground="{StaticResource TertiaryTextBrush}" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

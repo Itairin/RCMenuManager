@@ -1,0 +1,141 @@
+<Window x:Class="RCMenuManager.UI.Views.Dialogs.AddEntryDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="新增菜单项"
+        Width="540" SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackground}"
+        FontFamily="Segoe UI Variable, Segoe UI, Microsoft YaHei UI, sans-serif">
+    <Border Margin="14" Style="{StaticResource Card}" Padding="20">
+        <StackPanel>
+            <TextBlock x:Name="HeadingBlock" Text="新增菜单项" FontSize="16" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextBrush}" Margin="0,0,0,14" />
+
+            <!-- Classic Verb panel -->
+            <Grid x:Name="VerbPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="键名 (Verb)" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="VerbNameBox" Margin="0,0,0,10"
+                         ToolTip="注册表子键名（如 open_with_tool，建议英文数字下划线）" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="显示名称" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" x:Name="VerbDisplayBox" Margin="0,0,0,10" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="执行命令" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="2" Grid.Column="1" x:Name="VerbCommandBox" Margin="0,0,8,10"
+                         FontFamily="Cascadia Mono, Consolas, monospace"
+                         ToolTip="如 &quot;C:\Tools\app.exe&quot; &quot;%1&quot;（文件夹使用 %V）" />
+                <Button Grid.Row="2" Grid.Column="2" Content="浏览…" MinWidth="70" Margin="0,0,0,10" Click="OnBrowseExeClick" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="图标" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="3" Grid.Column="1" x:Name="VerbIconBox" Margin="0,0,8,10"
+                         FontFamily="Cascadia Mono, Consolas, monospace" />
+                <Button Grid.Row="3" Grid.Column="2" Content="图标…" MinWidth="70" Margin="0,0,0,10" Click="OnPickIconClick" />
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="位置" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,10">
+                    <RadioButton x:Name="PosDefault" Content="默认" GroupName="addpos" IsChecked="True" Margin="0,0,16,0" />
+                    <RadioButton x:Name="PosTop" Content="置顶 (Top)" GroupName="addpos" Margin="0,0,16,0" />
+                    <RadioButton x:Name="PosBottom" Content="置底 (Bottom)" GroupName="addpos" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,10">
+                    <CheckBox x:Name="VerbExtendedBox" Content="仅在 Shift+右键 时显示 (Extended)" Margin="0,0,0,6" />
+                    <CheckBox x:Name="VerbParentOnlyBox" Content="作为级联菜单父项（无自身命令，可继续添加子项）"
+                              Checked="OnParentOnlyToggled" Unchecked="OnParentOnlyToggled" />
+                </StackPanel>
+
+                <StackPanel x:Name="HivePanel" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,0">
+                    <TextBlock Text="作用范围" Style="{StaticResource FieldLabel}" Width="88" />
+                    <RadioButton x:Name="HiveHkcu" Content="仅当前用户 (HKCU，免提权)" GroupName="addhive" IsChecked="True" Margin="0,0,16,0" />
+                    <RadioButton x:Name="HiveHklm" Content="所有用户 (HKLM，需提权)" GroupName="addhive" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ShellNew panel -->
+            <Grid x:Name="ShellNewPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="扩展名" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="SnExtBox" Margin="0,0,0,10" ToolTip="如 .md 或 .py" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="显示名称" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="SnNameBox" Margin="0,0,0,10" ToolTip="如 Markdown 文档" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="创建方式" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <ComboBox Grid.Row="2" Grid.Column="1" x:Name="SnModeBox" SelectedIndex="0" Margin="0,0,0,10">
+                    <ComboBoxItem Content="NullFile（创建空文件）" Tag="NullFile" />
+                    <ComboBoxItem Content="FileName（复制模板文件）" Tag="FileName" />
+                    <ComboBoxItem Content="Command（执行命令）" Tag="Command" />
+                </ComboBox>
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="模板/命令" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="3" Grid.Column="1" x:Name="SnValueBox" Margin="0,0,0,10" />
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="图标路径" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="4" Grid.Column="1" x:Name="SnIconBox" Margin="0,0,0,10" />
+            </Grid>
+
+            <!-- SendTo panel -->
+            <Grid x:Name="SendToPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="显示名称" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="StNameBox" Margin="0,0,0,10" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="目标路径" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="StTargetBox" Margin="0,0,8,10" />
+                <Button Grid.Row="1" Grid.Column="2" Content="浏览…" MinWidth="70" Margin="0,0,0,10" Click="OnBrowseSendToClick" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="启动参数" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="StArgsBox" Margin="0,0,0,10" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="图标路径" Style="{StaticResource FieldLabel}" Margin="0,0,10,10" />
+                <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="StIconBox" Margin="0,0,0,10" />
+            </Grid>
+
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource DangerBrush}" FontSize="12"
+                       Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="取消" MinWidth="88" Margin="0,0,10,0" IsCancel="True" Click="OnCancelClick" />
+                <Button Content="创建" Style="{StaticResource AccentButton}" MinWidth="88" IsDefault="True" Click="OnCreateClick" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

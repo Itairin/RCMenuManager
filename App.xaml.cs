@@ -1,17 +1,23 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
-using RCMenuManager.Helpers;
-using RCMenuManager.Models;
-using RCMenuManager.Services;
-using RCMenuManager.ViewModels;
+using RCMenuManager.Core.Discovery;
+using RCMenuManager.Core.Management;
+using RCMenuManager.Infrastructure.Platform;
+using RCMenuManager.Infrastructure.Registry;
+using RCMenuManager.Infrastructure.Shell;
+using RCMenuManager.Infrastructure.Storage;
+using RCMenuManager.UI.ViewModels;
+using RCMenuManager.UI.Views;
 
 namespace RCMenuManager;
 
 public partial class App : Application
 {
+    private SingleInstanceGuard? _singleInstance;
     public IServiceProvider Services { get; private set; } = default!;
 
     private static readonly string CrashLogPath = Path.Combine(
@@ -20,130 +26,87 @@ public partial class App : Application
 
     public App()
     {
-        AppDomain.CurrentDomain.UnhandledException += OnUnhandledDomainException;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ReportCrash(e.ExceptionObject as Exception, showDialog: false);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
     }
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        _singleInstance = new SingleInstanceGuard();
+        if (!_singleInstance.TryAcquire(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
         base.OnStartup(e);
 
         var services = new ServiceCollection();
-        services.AddSingleton<RegistryService>();
-        services.AddSingleton<MenuParserService>();
-        services.AddSingleton<IconService>();
-        services.AddSingleton<IRegistryWriter, Win32RegistryWriter>();
-        services.AddSingleton<IRegistrySnapshotTool, RegExeSnapshotTool>();
-        services.AddSingleton<IBackupService>(sp => new BackupService(
-            BackupService.DefaultBackupDir(),
-            sp.GetRequiredService<IRegistrySnapshotTool>()));
-        services.AddSingleton<IOperationLog, OperationLogService>();
-        services.AddSingleton<WinVersionService>();
-        services.AddSingleton<IWin11MenuService>(sp => new Win11MenuService(
-            sp.GetRequiredService<RegistryWriteService>()));
-        services.AddSingleton<ISettingsService, SettingsService>();
-        services.AddSingleton(sp => new MenuItemOriginService(
-            sp.GetRequiredService<IOperationLog>(),
-            sp.GetRequiredService<IPresetService>()));
-        services.AddSingleton<PendingActionStore>();
-        services.AddSingleton<IFileTypeService, FileTypeService>();
-        services.AddSingleton<IPresetService>(sp => new PresetService(
-            sp.GetRequiredService<IRegistryWriter>(),
-            sp.GetRequiredService<RegistryWriteService>(),
-            sp.GetRequiredService<RegistryService>()));
-        services.AddSingleton<IShellContextMenuReader>(ShellContextMenuReader.Instance);
-        services.AddSingleton<RegistryWriteService>(sp =>
-            new RegistryWriteService(
-                sp.GetRequiredService<IRegistryWriter>(),
-                sp.GetRequiredService<IBackupService>(),
-                sp.GetRequiredService<IOperationLog>(),
-                () => UacHelper.IsAdministrator(),
-                notifyShell: null,
-                importFile: sp.GetRequiredService<IBackupService>().Import));
-        services.AddSingleton<MainViewModel>();
+        // Infrastructure
+        services.AddSingleton<IRegistryStore>(_ => new Win32RegistryStore(UacService.IsAdministrator));
+        services.AddSingleton<IBackupManager>(sp => new BackupManager(sp.GetRequiredService<IRegistryStore>()));
+        services.AddSingleton<IAuditLogStore>(_ => new AuditLogStore());
+        services.AddSingleton<ISettingsStore>(_ => new SettingsStore());
+        services.AddSingleton<PendingElevationStore>();
+        services.AddSingleton<IShellMenuInspector>(_ => ShellMenuInspector.Instance);
+        services.AddSingleton<IconExtractor>();
+        services.AddSingleton<FileDropAnalyzer>();
+        services.AddSingleton<WinVersionDetector>();
+
+        // Core
+        services.AddSingleton<ClassicVerbScanner>();
+        services.AddSingleton<ShellExtensionScanner>();
+        services.AddSingleton<PackagedAppScanner>();
+        services.AddSingleton<ShellNewScanner>();
+        services.AddSingleton<SendToScanner>();
+        services.AddSingleton<WriteTransactionService>(sp => new WriteTransactionService(
+            sp.GetRequiredService<IRegistryStore>(),
+            sp.GetRequiredService<IBackupManager>(),
+            sp.GetRequiredService<IAuditLogStore>(),
+            UacService.IsAdministrator));
+        services.AddSingleton<MenuMutationService>();
+        services.AddSingleton<Win11MenuManager>();
+        services.AddSingleton<PresetManager>();
+        services.AddSingleton<EntryOriginClassifier>(sp => new EntryOriginClassifier(
+            sp.GetRequiredService<IRegistryStore>(),
+            sp.GetRequiredService<IAuditLogStore>(),
+            () => sp.GetRequiredService<PresetManager>().Load().Presets));
+        services.AddSingleton<MenuReconciler>();
+
+        // UI
+        services.AddSingleton<MainShellViewModel>();
         services.AddSingleton<MainWindow>();
 
         Services = services.BuildServiceProvider();
 
-        var vm = Services.GetRequiredService<MainViewModel>();
-        var pendingScope = ParseScopeArg(e.Args);
-        if (!string.IsNullOrEmpty(pendingScope))
-        {
-            // MainViewModel constructor has already run; PendingScopeId is read
-            // by ResolvePendingScope on next SelectedScope assignment, so we
-            // re-trigger the resolution explicitly.
-            vm.PendingScopeId = pendingScope;
-            ApplyPendingScope(vm);
-        }
-
-        // ShellNew/SendTo enumeration is machine-dependent and slow on first
-        // use; warm it off the UI thread so the Preview tab's first right-click
-        // does not stall while HKCR is walked.
-        _ = System.Threading.Tasks.Task.Run(SystemMenuCatalog.Prewarm);
+        var vm = Services.GetRequiredService<MainShellViewModel>();
+        var scopeArg = e.Args.FirstOrDefault(a => a.StartsWith("--scope=", StringComparison.OrdinalIgnoreCase));
+        if (scopeArg is not null)
+            vm.ApplyStartupScope(scopeArg["--scope=".Length..]);
 
         var window = Services.GetRequiredService<MainWindow>();
         window.DataContext = vm;
         window.Show();
 
-        if (HasResumeFlag(e.Args))
+        if (e.Args.Any(a => string.Equals(a, "--resume", StringComparison.OrdinalIgnoreCase)))
         {
-            // Deferred until the window exists so the replay's status / error banner is
-            // visible; the action itself is deleted from disk before it runs.
             window.Dispatcher.BeginInvoke(new Action(() => _ = vm.RunPendingActionAsync()));
         }
     }
 
-    private static bool HasResumeFlag(string[] args)
+    protected override void OnExit(ExitEventArgs e)
     {
-        foreach (var a in args)
-            if (string.Equals(a, "--resume", StringComparison.OrdinalIgnoreCase))
-                return true;
-        return false;
+        _singleInstance?.Dispose();
+        base.OnExit(e);
     }
-
-    private static string? ParseScopeArg(string[] args)
-    {
-        foreach (var a in args)
-        {
-            if (a.StartsWith("--scope=", StringComparison.OrdinalIgnoreCase))
-                return a.Substring("--scope=".Length);
-        }
-        return null;
-    }
-
-    private static void ApplyPendingScope(MainViewModel vm)
-    {
-        if (string.IsNullOrEmpty(vm.PendingScopeId)) return;
-        // The id does not carry a ProgID; resolve it again or the extension scope
-        // comes back with only half of its registry paths.
-        var probe = MenuScope.FromScopeId(vm.PendingScopeId);
-        var scope = probe;
-        if (probe.Type == ScopeType.FileExtension && !string.IsNullOrEmpty(probe.Extension))
-        {
-            var progId = vm.ResolveProgIdFor(probe.Extension!);
-            scope = MenuScope.FromScopeId(vm.PendingScopeId, progId);
-        }
-        foreach (var s in vm.Scopes)
-            if (s.Scope.Equals(scope))
-            {
-                vm.SelectedScope = s;
-                return;
-            }
-        if (scope.Type == ScopeType.FileExtension)
-        {
-            var opt = new ScopeOption(scope.DisplayName, scope);
-            vm.Scopes.Add(opt);
-            vm.SelectedScope = opt;
-        }
-    }
-
-    private static void OnUnhandledDomainException(object sender, UnhandledExceptionEventArgs e)
-        => WriteCrash(e.ExceptionObject as Exception);
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
-        => WriteCrash(e.Exception);
+    {
+        ReportCrash(e.Exception, showDialog: true);
+        e.Handled = true;
+    }
 
-    private static void WriteCrash(Exception? ex)
+    private static void ReportCrash(Exception? ex, bool showDialog)
     {
         try
         {
@@ -153,6 +116,16 @@ public partial class App : Application
         }
         catch
         {
+            // Ignore crash-log I/O errors.
+        }
+
+        if (showDialog && ex is not null)
+        {
+            MessageBox.Show(
+                $"发生未处理异常：{ex.Message}\n\n详细信息已写入：\n{CrashLogPath}",
+                "RCMenuManager 错误",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 }

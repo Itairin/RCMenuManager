@@ -9,12 +9,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>RCMenuManager</AssemblyName>
     <RootNamespace>RCMenuManager</RootNamespace>
-    <Version>0.8.0</Version>
-    <AssemblyVersion>0.8.0.0</AssemblyVersion>
-    <FileVersion>0.8.0.0</FileVersion>
-    <InformationalVersion>0.8.0</InformationalVersion>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
     <Authors>RCMenuManager Contributors</Authors>
-    <Description>A Windows context menu manager for Win10/Win11.</Description>
+    <Description>Windows 右键菜单全能管理器（经典菜单 / COM 外壳扩展 / Win11 MSIX / 新建 / 发送到）。</Description>
     <LangVersion>latest</LangVersion>
     <PlatformTarget>x64</PlatformTarget>
     <Company>RCMenuManager</Company>
@@ -37,43 +37,28 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
-    <!-- Microsoft.Win32.Registry and System.Drawing.Common used to be referenced
-         here; both are redundant (the registry API ships with the Windows desktop
-         framework, and nothing in the app touches System.Drawing). -->
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="RCMenuManager.Tests" />
-    <!-- The preview renderer drives the real controls, including internal helpers
-         such as PreviewMenuFactory. -->
-    <InternalsVisibleTo Include="RCMenuManager.PreviewRender" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Tests/ contains a separate test project; exclude its sources from the main app. -->
     <Compile Remove="Tests\**\*.cs" />
-    <!-- tools\ holds standalone helpers with their own Main; they must not be
-         compiled into the app. -->
-    <Compile Remove="tools\**\*.cs" />
-    <Page Remove="tools\**\*.xaml" />
     <Page Remove="Tests\**\*.xaml" />
     <None Remove="Tests\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- presets.json is embedded so a published single-file exe needs nothing
-         beside it. A Resources\presets.json placed next to the exe still wins
-         (see PresetService), so "drop in your own presets" keeps working
-         without a rebuild. -->
     <None Remove="Resources\presets.json" />
     <EmbeddedResource Include="Resources\presets.json">
       <LogicalName>RCMenuManager.Resources.presets.json</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+
   <ItemGroup>
-    <!-- Referenced only through the pack:// URI in MainWindow.xaml, so it lives
-         in the assembly's resource stream and must not be copied loose. -->
     <None Remove="Resources\AppLogo.png" />
     <Resource Include="Resources\AppLogo.png" />
   </ItemGroup>
+
 </Project>
